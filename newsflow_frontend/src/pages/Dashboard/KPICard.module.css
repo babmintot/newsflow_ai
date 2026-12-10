@@ -1,0 +1,28 @@
+.card {
+    background: #fff;
+    border-radius: 8px;
+    padding: 1.25rem;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
+}
+
+.head {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+}
+
+.icon {
+    font-size: 1.4rem;
+}
+
+.title {
+    color: #666;
+    font-size: 0.85rem;
+}
+
+.value {
+    font-size: 2rem;
+    font-weight: 700;
+    color: #1F4E79;
+}

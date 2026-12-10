@@ -1,0 +1,28 @@
+.demo-section {
+    margin-top: 3rem;
+}
+
+    .demo-section h2 {
+        color: #1f3a5f;
+        margin-bottom: 1.5rem;
+        text-align: center;
+    }
+
+.demo-block {
+    background: white;
+    padding: 1.5rem;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    margin-bottom: 1.5rem;
+}
+
+    .demo-block h3 {
+        color: #1f3a5f;
+        margin-bottom: 1rem;
+    }
+
+.button-group {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}

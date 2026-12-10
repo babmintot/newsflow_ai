@@ -1,0 +1,19 @@
+.panel {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+}
+
+    .panel input,
+    .panel select {
+        padding: 8px 12px;
+        border: 1px solid #ccc;
+        border-radius: 6px;
+        font-size: 14px;
+    }
+
+    .panel input {
+        flex: 1;
+        min-width: 200px;
+    }

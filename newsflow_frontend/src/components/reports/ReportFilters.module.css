@@ -1,0 +1,63 @@
+.filters {
+    display: flex;
+    gap: 1rem;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    padding: 1rem;
+    background: #f5f7fa;
+    border-radius: 8px;
+    margin-bottom: 1.5rem;
+}
+
+.dateGroup {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.label {
+    font-size: 0.85rem;
+    color: #666;
+    font-weight: 500;
+}
+
+.input {
+    padding: 0.5rem 0.75rem;
+    border: 1px solid #d1d5db;
+    border-radius: 4px;
+    font-size: 0.9rem;
+    background: #fff;
+    min-width: 140px;
+}
+
+    .input:focus {
+        outline: none;
+        border-color: #1F4E79;
+        box-shadow: 0 0 0 2px rgba(31, 78, 121, 0.1);
+    }
+
+.quickFilters {
+    display: flex;
+    gap: 0.5rem;
+    margin-left: auto;
+}
+
+.quickBtn {
+    padding: 0.5rem 0.9rem;
+    border: 1px solid #1F4E79;
+    background: #fff;
+    color: #1F4E79;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    transition: all 0.2s;
+}
+
+    .quickBtn:hover {
+        background: #e3f2fd;
+    }
+
+    .quickBtn.active {
+        background: #1F4E79;
+        color: #fff;
+    }

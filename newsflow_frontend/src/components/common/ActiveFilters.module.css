@@ -1,0 +1,31 @@
+/* src/components/common/ActiveFilters.module.css */
+.row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 0.5rem 0;
+}
+
+.chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.25rem 0.75rem;
+    background: #e3f2fd;
+    border-radius: 16px;
+    font-size: 0.875rem;
+}
+
+    .chip button {
+        border: none;
+        background: none;
+        cursor: pointer;
+        font-weight: bold;
+    }
+
+.clear {
+    border: none;
+    background: none;
+    color: #1976d2;
+    cursor: pointer;
+}
