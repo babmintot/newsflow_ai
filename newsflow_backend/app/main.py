@@ -4,6 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 # === 1. Импорты роутеров ===
 from app.routers import users_router, news_sources_router, news_articles_router, stats_router
+from app.routers.auth import router as auth_router  # ← ДОБАВЛЕНО
 from app.reports.router import router as reports_router
 
 # === 2. Импорты БД и моделей ===
@@ -89,11 +90,12 @@ async def business_error_handler(request: Request, exc: BusinessError):
     )
 
 # === 8. ПОДКЛЮЧЕНИЕ РОУТЕРОВ (после создания app!) ===
+app.include_router(auth_router)  # ← ДОБАВЛЕНО (первым — для Swagger Authorize)
 app.include_router(users_router)
 app.include_router(news_sources_router)
 app.include_router(news_articles_router)
 app.include_router(stats_router)
-app.include_router(reports_router)  # ← ВОТ СЮДА переносим
+app.include_router(reports_router)
 
 # === 9. Корневые эндпоинты ===
 

@@ -8,7 +8,7 @@ interface SourcesFiltersPanelProps {
 }
 
 export function SourcesFiltersPanel({ filters, onChange }: SourcesFiltersPanelProps) {
-  const updateFilter = (key: keyof SourceFilters, value: any) => {
+  const updateFilter = (key: keyof SourceFilters, value: string | boolean | undefined) => {
     onChange({
       ...filters,
       [key]: value || undefined,

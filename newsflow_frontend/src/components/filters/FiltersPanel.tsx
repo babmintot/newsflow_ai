@@ -70,9 +70,10 @@ function SearchField({
   const debounced = useDebounce(local, 500);
 
   // синхронизация с URL (при смене query-параметра кнопками «назад/вперёд» браузера)
-  useEffect(() => {
-    setLocal(value ?? '');
-  }, [value]);
+useEffect(() => {
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  setLocal(value ?? '');
+}, [value]);
 
   // пишем в URL только когда значение «валидное»
   useEffect(() => {

@@ -10,7 +10,7 @@ interface ArticlesFiltersPanelProps {
 }
 
 export function ArticlesFiltersPanel({ filters, onChange, sources }: ArticlesFiltersPanelProps) {
-  const updateFilter = (key: keyof ArticleFilters, value: any) => {
+  const updateFilter = (key: keyof ArticleFilters, value: string | boolean | undefined) => {
     onChange({
       ...filters,
       [key]: value || undefined,

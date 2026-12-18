@@ -1,17 +1,16 @@
-# app/schemas/user.py
-
 from pydantic import BaseModel, EmailStr, field_validator
 from typing import Optional
 from datetime import datetime
 from uuid import UUID
 import re
 
+
 class UserCreate(BaseModel):
     username: str
     email: EmailStr
     password_hash: str
     role: str = "reader"
-    
+
     @field_validator('username')
     @classmethod
     def username_valid(cls, v):
@@ -20,7 +19,7 @@ class UserCreate(BaseModel):
         if not re.match(r'^[a-zA-Z0-9_]+$', v):
             raise ValueError('Username can only contain letters, numbers, and underscores')
         return v
-    
+
     @field_validator('password_hash')
     @classmethod
     def password_valid(cls, v):
@@ -36,12 +35,19 @@ class UserUpdate(BaseModel):
 
 
 class UserResponse(BaseModel):
+    """Базовая схема — БЕЗ email (для reader/analyst).
+    ПР-14: закрытие IDOR-утечки персональных данных."""
     id: UUID
     username: str
-    email: EmailStr
     role: str
+    is_active: bool
     created_at: datetime
     last_login_at: Optional[datetime] = None
 
     class Config:
         from_attributes = True
+
+
+class UserResponseAdmin(UserResponse):
+    """Расширенная схема — С email (только для admin)."""
+    email: EmailStr

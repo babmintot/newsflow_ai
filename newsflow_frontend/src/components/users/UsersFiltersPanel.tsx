@@ -9,7 +9,7 @@ interface UsersFiltersPanelProps {
 }
 
 export function UsersFiltersPanel({ filters, onChange }: UsersFiltersPanelProps) {
-  const updateFilter = (key: keyof UserFilters, value: any) => {
+  const updateFilter = (key: keyof UserFilters, value: string | boolean | undefined) => {
     onChange({
       ...filters,
       [key]: value || undefined,

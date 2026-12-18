@@ -13,14 +13,16 @@ import { Button } from '@/components/ui/Button';
 import { Loader } from '@/components/common/Loader';
 import { useNotification } from '@/components/common/useNotification';
 import { handleApiError } from '@/utils/apiErrorHandler';
+import { useAuth } from '@/contexts/AuthContext'; // ← ПР-13: импорт useAuth
 import type { NewsArticle } from '@/types/news_article';
-import type { NewsSource } from '@/types/news_source'; // <-- Добавлен импорт
+import type { NewsSource } from '@/types/news_source';
 import type { PaginatedResponse } from '@/types/common';
 import type { ArticleFilters, SortState } from '@/types/filters';
 
 export function ArticlesList() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const showNotification = useNotification(); // <-- Исправлено: без деструктуриации
+  const showNotification = useNotification();
+  const { hasRole } = useAuth(); // ← ПР-13: получаем hasRole
   const perPage = 10;
 
   const [filters, setFilters] = useState<ArticleFilters>(() => ({
@@ -69,14 +71,11 @@ export function ArticlesList() {
     setSearchParams(params, { replace: true });
   }, [filters, sort, page, setSearchParams]);
 
-  // <-- Убран useEffect для сброса страницы. Теперь это делается в handleFilterChange
-
   // Загрузка списка источников
   useEffect(() => {
     const loadSources = async () => {
       try {
         const result = await sourcesApi.getAll({ page: 1, per_page: 100 });
-        // <-- Исправлено: убран any, добавлена типизация
         setSources(result.items.map((s: NewsSource) => ({ id: s.id, name: s.name })));
       } catch (err) {
         console.error('Ошибка загрузки источников:', err);
@@ -109,13 +108,13 @@ export function ArticlesList() {
   }, [page, sort, debouncedSearch, filters, showNotification]);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    loadData();
-  }, [loadData]);
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  loadData();
+}, [loadData]);
 
   // Обработчик сортировки
   const handleSort = (field: string) => {
-    setLoading(true);   // ← сюда
+    setLoading(true);
     setSort((prev) => ({
       field,
       order: prev.field === field && prev.order === 'asc' ? 'desc' : 'asc',
@@ -124,13 +123,13 @@ export function ArticlesList() {
   };
 
   const handleFilterChange = (newFilters: ArticleFilters) => {
-    setLoading(true);   // ← сюда
+    setLoading(true);
     setFilters(newFilters);
     setPage(1);
   };
 
   const handleRemoveFilter = (key: string) => {
-    setLoading(true);   // ← сюда
+    setLoading(true);
     setFilters((prev) => {
       const next = { ...prev };
       delete (next as Record<string, unknown>)[key];
@@ -140,11 +139,10 @@ export function ArticlesList() {
   };
 
   const handleClearAll = () => {
-    setLoading(true);   // ← сюда
+    setLoading(true);
     setFilters({});
     setPage(1);
   };
-
 
   // Обработчик удаления статьи
   const handleDelete = async (id: string) => {
@@ -168,17 +166,20 @@ export function ArticlesList() {
 
   return (
     <div style={{ padding: '24px' }}>
+      {/* ← ПР-13: Кнопка "Добавить статью" только для admin */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
         <h1 style={{ margin: 0 }}>Статьи</h1>
-        <Link to="/articles/new">
-          <Button>➕ Добавить статью</Button>
-        </Link>
+        {hasRole('admin') && (
+          <Link to="/articles/new">
+            <Button>➕ Добавить статью</Button>
+          </Link>
+        )}
       </div>
 
       {/* Панель фильтров */}
       <ArticlesFiltersPanel
         filters={filters}
-        onChange={handleFilterChange} // <-- Используем новый обработчик
+        onChange={handleFilterChange}
         sources={sources}
       />
 
@@ -206,11 +207,15 @@ export function ArticlesList() {
                     onSort={handleSort}
                   />
                 ),
-                render: (value, row) => (
-                  <Link to={`/articles/${row.id}/edit`} style={{ color: '#1976d2', textDecoration: 'none' }}>
-                    {value}
-                  </Link>
-                ),
+                // ← ПР-13: Ссылка на редактирование только для admin
+                render: (value, row) =>
+                  hasRole('admin') ? (
+                    <Link to={`/articles/${row.id}/edit`} style={{ color: '#1976d2', textDecoration: 'none' }}>
+                      {value}
+                    </Link>
+                  ) : (
+                    <span>{value}</span>
+                  ),
               },
               {
                 key: 'category',
@@ -259,25 +264,23 @@ export function ArticlesList() {
                   </span>
                 ),
               },
+              // ← ПР-13: Колонка "Действия" только для admin
               {
-                key: 'id',
-                title: 'Действия',
-                render: (id, row) => (
-                  <div style={{ display: 'flex', gap: '8px' }}>
-                    <Link to={`/articles/${row.id}/edit`}>
-                      <Button variant="secondary" size="sm">✏️</Button>
-                    </Link>
-                    <Button
-                      variant="danger"
-                      size="sm"
-                      onClick={() => handleDelete(id as string)}
-                      disabled={deletingId === id}
-                    >
-                      {deletingId === id ? '...' : '🗑'}
-                    </Button>
-                  </div>
-                ),
-              },
+  key: 'id',  // ← уже правильно в твоём текущем коде
+  title: 'Действия',
+  render: (id, row) =>
+    hasRole('admin') ? (
+      <div style={{ display: 'flex', gap: '8px' }}>
+        <Link to={`/articles/${row.id}/edit`}>
+          <Button variant="secondary" size="sm">✏️</Button>
+        </Link>
+        <Button variant="danger" size="sm" onClick={() => handleDelete(id as string)}
+          disabled={deletingId === id}>
+          {deletingId === id ? '...' : '🗑'}
+        </Button>
+      </div>
+    ) : null,
+},
             ]}
             data={data.items}
           />

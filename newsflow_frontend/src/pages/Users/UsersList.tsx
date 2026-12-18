@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom'; // ← ПР-13: добавлен Link
 import { usersApi } from '@/api/users';
 import { useDebounce } from '@/hooks/useDebounce';
 import { UsersFiltersPanel } from '@/components/users/UsersFiltersPanel';
@@ -12,16 +12,17 @@ import { Button } from '@/components/ui/Button';
 import { Loader } from '@/components/common/Loader';
 import { useNotification } from '@/components/common/useNotification';
 import { handleApiError } from '@/utils/apiErrorHandler';
+import { useAuth } from '@/contexts/AuthContext';  // ← ДОЛЖЕН БЫТЬ
 import type { User } from '@/types/user';
 import type { PaginatedResponse } from '@/types/common';
 import type { UserFilters, SortState } from '@/types/filters';
 
 export function UsersList() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const showNotification = useNotification(); // ✅ без деструктуризации
+  const showNotification = useNotification();
+  const { hasRole } = useAuth(); // ← ПР-13: получаем hasRole
   const perPage = 10;
 
-  // Инициализация состояния из URL
   const [filters, setFilters] = useState<UserFilters>(() => ({
     search: searchParams.get('search') || undefined,
     role: searchParams.get('role') || undefined,
@@ -41,8 +42,31 @@ export function UsersList() {
 
   const [data, setData] = useState<PaginatedResponse<User> | null>(null);
   const [loading, setLoading] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null); // ← ПР-13
 
   const debouncedSearch = useDebounce(filters.search, 500);
+
+  // Функция загрузки данных (вынесена для повторного использования)
+  const loadData = async () => {
+    setLoading(true);
+    try {
+      const result = await usersApi.getAll({
+        page,
+        per_page: perPage,
+        sort_by: sort.field,
+        sort_order: sort.order,
+        search: debouncedSearch,
+        role: filters.role,
+        created_after: filters.created_after,
+        created_before: filters.created_before,
+      });
+      setData(result);
+    } catch (err) {
+      showNotification(handleApiError(err), 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   // Синхронизация состояния с URL
   useEffect(() => {
@@ -65,10 +89,10 @@ export function UsersList() {
   }, [filters, sort, page, setSearchParams]);
 
   // Загрузка данных
-  useEffect(() => { // ✅ исправлено: было (()0
+  useEffect(() => {
     let isMounted = true;
 
-    const loadData = async () => {
+    const run = async () => {
       setLoading(true);
       try {
         const result = await usersApi.getAll({
@@ -89,14 +113,14 @@ export function UsersList() {
       }
     };
 
-    loadData();
+    run();
 
     return () => {
       isMounted = false;
     };
   }, [page, sort, debouncedSearch, filters, showNotification]);
 
-  // Обработчики с обязательным сбросом страницы на 1
+  // Обработчики
   const handleSort = (field: string) => {
     setSort((prev) => ({
       field,
@@ -106,17 +130,33 @@ export function UsersList() {
   };
 
   const handleRemoveFilter = (key: string) => {
-  setFilters((prev) => {
-    const next = { ...prev };
-    delete (next as Record<string, unknown>)[key]; // приводим для динамического delete
-    return next;
-  });
-  setPage(1);
-};
+    setFilters((prev) => {
+      const next = { ...prev };
+      delete (next as Record<string, unknown>)[key];
+      return next;
+    });
+    setPage(1);
+  };
 
   const handleClearAll = () => {
     setFilters({});
     setPage(1);
+  };
+
+  // ← ПР-13: Обработчик удаления пользователя
+  const handleDelete = async (id: string) => {
+    if (!confirm('Вы уверены, что хотите удалить этого пользователя?')) return;
+
+    try {
+      setDeletingId(id);
+      await usersApi.delete(id);
+      showNotification('Пользователь удалён', 'success');
+      await loadData();
+    } catch (err) {
+      showNotification(handleApiError(err), 'error');
+    } finally {
+      setDeletingId(null);
+    }
   };
 
   // Рендеринг
@@ -138,7 +178,15 @@ export function UsersList() {
 
   return (
     <div style={{ padding: '24px' }}>
-      <h1 style={{ marginBottom: '24px' }}>Пользователи</h1>
+      {/* ← ПР-13: Заголовок + кнопка "Добавить" (только для admin) */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
+        <h1 style={{ margin: 0 }}>Пользователи</h1>
+        {hasRole('admin') && (
+          <Link to="/users/new">
+            <Button>➕ Добавить пользователя</Button>
+          </Link>
+        )}
+      </div>
 
       <UsersFiltersPanel filters={filters} onChange={setFilters} />
 
@@ -200,6 +248,22 @@ export function UsersList() {
                 render: (value) =>
                   value ? new Date(value as string).toLocaleDateString('ru-RU') : '—',
               },
+              // ← ПР-13: Колонка "Действия" (только для admin)
+              {
+  key: 'id',  // ← было 'actions', стало 'id'
+  title: 'Действия',
+  render: (_value: unknown, row: User) =>
+    hasRole('admin') ? (
+      <div style={{ display: 'flex', gap: '8px' }}>
+        <Link to={`/users/${row.id}/edit`}>
+          <Button variant="secondary" size="sm">✏️</Button>
+        </Link>
+        <Button variant="danger" size="sm" onClick={() => handleDelete(row.id)}>
+          {deletingId === row.id ? '...' : '🗑'}
+        </Button>
+      </div>
+    ) : null,
+},
             ]}
             data={data.items}
           />

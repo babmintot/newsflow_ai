@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom'; // ← ПР-13: добавлен Link
 import { sourcesApi } from '@/api/news_sources';
 import { useDebounce } from '@/hooks/useDebounce';
 import { SourcesFiltersPanel } from '@/components/sources/SourcesFiltersPanel';
@@ -12,13 +12,15 @@ import { Button } from '@/components/ui/Button';
 import { Loader } from '@/components/common/Loader';
 import { useNotification } from '@/components/common/useNotification';
 import { handleApiError } from '@/utils/apiErrorHandler';
+import { useAuth } from '@/contexts/AuthContext'; // ← ПР-13: импорт useAuth
 import type { NewsSource } from '@/types/news_source';
 import type { PaginatedResponse } from '@/types/common';
 import type { SourceFilters, SortState } from '@/types/filters';
 
 export function SourcesList() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const showNotification = useNotification(); // <-- Исправлено: без деструктуризации
+  const showNotification = useNotification();
+  const { hasRole } = useAuth(); // ← ПР-13: получаем hasRole
   const perPage = 10;
 
   const [filters, setFilters] = useState<SourceFilters>(() => ({
@@ -38,12 +40,13 @@ export function SourcesList() {
 
   const [data, setData] = useState<PaginatedResponse<NewsSource> | null>(null);
   const [loading, setLoading] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null); // ← ПР-13
 
   const debouncedSearch = useDebounce(filters.search, 500);
 
   useEffect(() => {
     const params = new URLSearchParams();
-    
+
     Object.entries(filters).forEach(([key, value]) => {
       if (value !== undefined && value !== '') {
         params.set(key, String(value));
@@ -52,15 +55,13 @@ export function SourcesList() {
 
     params.set('sort_by', sort.field);
     params.set('sort_order', sort.order);
-    
+
     if (page > 1) {
       params.set('page', String(page));
     }
 
     setSearchParams(params, { replace: true });
   }, [filters, sort, page, setSearchParams]);
-
-  // <-- Убран useEffect для сброса страницы. Теперь это делается в handleFilterChange
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -82,7 +83,6 @@ export function SourcesList() {
   }, [page, sort, debouncedSearch, filters, showNotification]);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     loadData();
   }, [loadData]);
 
@@ -94,26 +94,39 @@ export function SourcesList() {
     setPage(1);
   };
 
-  // <-- Добавлен обработчик, который обновляет фильтры и сбрасывает страницу
   const handleFilterChange = (newFilters: SourceFilters) => {
     setFilters(newFilters);
     setPage(1);
   };
 
-  // Обработчик удаления фильтра
   const handleRemoveFilter = (key: string) => {
     setFilters((prev) => {
       const next = { ...prev };
-      delete (next as Record<string, unknown>)[key]; // <-- Исправлено приведение типа
+      delete (next as Record<string, unknown>)[key];
       return next;
     });
     setPage(1);
   };
 
-  // Обработчик очистки всех фильтров
   const handleClearAll = () => {
     setFilters({});
     setPage(1);
+  };
+
+  // ← ПР-13: Обработчик удаления источника
+  const handleDelete = async (id: string) => {
+    if (!confirm('Вы уверены, что хотите удалить этот источник?')) return;
+
+    try {
+      setDeletingId(id);
+      await sourcesApi.delete(id);
+      showNotification('Источник удалён', 'success');
+      await loadData();
+    } catch (err) {
+      showNotification(handleApiError(err), 'error');
+    } finally {
+      setDeletingId(null);
+    }
   };
 
   if (loading && !data) {
@@ -122,11 +135,19 @@ export function SourcesList() {
 
   return (
     <div style={{ padding: '24px' }}>
-      <h1 style={{ marginBottom: '24px' }}>Источники новостей</h1>
+      {/* ← ПР-13: Заголовок + кнопка "Добавить" (только для admin) */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
+        <h1 style={{ margin: 0 }}>Источники новостей</h1>
+        {hasRole('admin') && (
+          <Link to="/sources/new">
+            <Button>➕ Добавить источник</Button>
+          </Link>
+        )}
+      </div>
 
-      <SourcesFiltersPanel 
-        filters={filters} 
-        onChange={handleFilterChange} // <-- Используем новый обработчик
+      <SourcesFiltersPanel
+        filters={filters}
+        onChange={handleFilterChange}
       />
 
       <ActiveFilters
@@ -196,6 +217,22 @@ export function SourcesList() {
                 ),
                 render: (value) => (value ? new Date(value as string).toLocaleDateString('ru-RU') : '—'),
               },
+              // ← ПР-13: Колонка "Действия" (только для admin)
+              {
+  key: 'id',  // ← было 'actions'
+  title: 'Действия',
+  render: (_value: unknown, row: NewsSource) =>
+    hasRole('admin') ? (
+      <div style={{ display: 'flex', gap: '8px' }}>
+        <Link to={`/sources/${row.id}/edit`}>
+          <Button variant="secondary" size="sm">✏️</Button>
+        </Link>
+        <Button variant="danger" size="sm" onClick={() => handleDelete(row.id)}>
+          {deletingId === row.id ? '...' : '🗑'}
+        </Button>
+      </div>
+    ) : null,
+},
             ]}
             data={data.items}
           />
@@ -230,7 +267,6 @@ export function SourcesList() {
           </div>
         </>
       ) : (
-        // <-- Восстановлен корректный JSX для EmptyState, который был обрезан
         <EmptyState
           title="Источники не найдены"
           description="Попробуйте изменить параметры фильтрации или сбросить фильтры"

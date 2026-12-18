@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { articlesApi } from '@/api/news_articles';
 import { sourcesApi } from '@/api/news_sources';
@@ -11,18 +11,21 @@ import { TableSkeleton } from '@/components/common/TableSkeleton';
 import { Table } from '@/components/ui/Table';
 import { Button } from '@/components/ui/Button';
 import { Loader } from '@/components/common/Loader';
-import { useNotification } from '@/components/common/NotificationContext';
+import { useNotification } from '@/components/common/useNotification'; // ← ПРАВИЛЬНЫЙ ИМПОРТ
 import { handleApiError } from '@/utils/apiErrorHandler';
+import { useAuth } from '@/contexts/AuthContext';
 import type { NewsArticle } from '@/types/news_article';
+import type { NewsSource } from '@/types/news_source';
 import type { PaginatedResponse } from '@/types/common';
 import type { ArticleFilters, SortState } from '@/types/filters';
 
 export function ArticlesList() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { showNotification } = useNotification();
+  const showNotification = useNotification(); // ← ПРАВИЛЬНОЕ ИСПОЛЬЗОВАНИЕ
+  const { hasRole } = useAuth(); // ← ПР-13: RBAC
   const perPage = 10;
 
-  // 1. Инициализация фильтров ИЗ URL (shareable state)
+  // 1. Инициализация фильтров ИЗ URL
   const [filters, setFilters] = useState<ArticleFilters>(() => ({
     search: searchParams.get('search') || undefined,
     category: searchParams.get('category') || undefined,
@@ -49,13 +52,13 @@ export function ArticlesList() {
   const [loading, setLoading] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  // 4. Debounce для поиска (500ms)
+  // 4. Debounce для поиска
   const debouncedSearch = useDebounce(filters.search, 500);
 
   // 5. Синхронизация фильтров → URL
   useEffect(() => {
     const params = new URLSearchParams();
-    
+
     Object.entries(filters).forEach(([key, value]) => {
       if (value !== undefined && value !== '') {
         params.set(key, String(value));
@@ -64,7 +67,7 @@ export function ArticlesList() {
 
     params.set('sort_by', sort.field);
     params.set('sort_order', sort.order);
-    
+
     if (page > 1) {
       params.set('page', String(page));
     }
@@ -72,18 +75,12 @@ export function ArticlesList() {
     setSearchParams(params, { replace: true });
   }, [filters, sort, page, setSearchParams]);
 
-  // 6. СБРОС пагинации при изменении фильтров или сортировки
-  useEffect(() => {
-    setPage(1);
-  }, [debouncedSearch, filters.category, filters.is_blocked, filters.source_id, 
-      filters.published_after, filters.published_before, sort]);
-
-  // 7. Загрузка списка источников
+  // 6. Загрузка списка источников
   useEffect(() => {
     const loadSources = async () => {
       try {
         const result = await sourcesApi.getAll({ page: 1, per_page: 100 });
-        setSources(result.items.map((s: any) => ({ id: s.id, name: s.name })));
+        setSources(result.items.map((s: NewsSource) => ({ id: s.id, name: s.name })));
       } catch (err) {
         console.error('Ошибка загрузки источников:', err);
       }
@@ -91,7 +88,7 @@ export function ArticlesList() {
     loadSources();
   }, []);
 
-  // 8. Загрузка данных статей
+  // 7. Загрузка данных статей
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
@@ -116,33 +113,43 @@ export function ArticlesList() {
   }, [page, sort, debouncedSearch, filters, showNotification]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     loadData();
   }, [loadData]);
 
-  // 9. Обработчик сортировки
+  // 8. Обработчик сортировки (со сбросом страницы)
   const handleSort = (field: string) => {
     setSort((prev) => ({
       field,
       order: prev.field === field && prev.order === 'asc' ? 'desc' : 'asc',
     }));
+    setPage(1);
   };
 
-  // 10. Обработчик удаления фильтра
+  // 9. Обработчик удаления фильтра
   const handleRemoveFilter = (key: string) => {
     const newFilters = { ...filters };
     delete newFilters[key as keyof ArticleFilters];
     setFilters(newFilters);
+    setPage(1);
   };
 
-  // 11. Обработчик очистки всех фильтров
+  // 10. Обработчик очистки всех фильтров
   const handleClearAll = () => {
     setFilters({});
+    setPage(1);
+  };
+
+  // 11. Обработчик изменения фильтров из панели
+  const handleFilterChange = (newFilters: ArticleFilters) => {
+    setFilters(newFilters);
+    setPage(1);
   };
 
   // 12. Обработчик удаления статьи
   const handleDelete = async (id: string) => {
     if (!confirm('Вы уверены, что хотите удалить эту статью?')) return;
-    
+
     try {
       setDeletingId(id);
       await articlesApi.delete(id);
@@ -161,28 +168,28 @@ export function ArticlesList() {
 
   return (
     <div style={{ padding: '24px' }}>
+      {/* ПР-13: Кнопка "Добавить" только для admin */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
         <h1 style={{ margin: 0 }}>Статьи</h1>
-        <Link to="/articles/new">
-          <Button>➕ Добавить статью</Button>
-        </Link>
+        {hasRole('admin') && (
+          <Link to="/articles/new">
+            <Button>➕ Добавить статью</Button>
+          </Link>
+        )}
       </div>
 
-      {/* Панель фильтров */}
       <ArticlesFiltersPanel
         filters={filters}
-        onChange={setFilters}
+        onChange={handleFilterChange}
         sources={sources}
       />
 
-      {/* Активные фильтры (chips) */}
       <ActiveFilters
         filters={filters}
         onRemove={handleRemoveFilter}
         onClearAll={handleClearAll}
       />
 
-      {/* Контент */}
       {loading ? (
         <TableSkeleton rows={5} columns={5} />
       ) : data && data.items.length > 0 ? (
@@ -199,11 +206,15 @@ export function ArticlesList() {
                     onSort={handleSort}
                   />
                 ),
-                render: (value, row) => (
-                  <Link to={`/articles/${row.id}/edit`} style={{ color: '#1976d2', textDecoration: 'none' }}>
-                    {value}
-                  </Link>
-                ),
+                // ПР-13: ссылка на редактирование только для admin
+                render: (value, row) =>
+                  hasRole('admin') ? (
+                    <Link to={`/articles/${row.id}/edit`} style={{ color: '#1976d2', textDecoration: 'none' }}>
+                      {value}
+                    </Link>
+                  ) : (
+                    <span>{value}</span>
+                  ),
               },
               {
                 key: 'category',
@@ -252,30 +263,31 @@ export function ArticlesList() {
                   </span>
                 ),
               },
+              // ПР-13: Колонка "Действия" только для admin
               {
                 key: 'id',
                 title: 'Действия',
-                render: (id, row) => (
-                  <div style={{ display: 'flex', gap: '8px' }}>
-                    <Link to={`/articles/${row.id}/edit`}>
-                      <Button variant="secondary" size="small">✏️</Button>
-                    </Link>
-                    <Button
-                      variant="danger"
-                      size="small"
-                      onClick={() => handleDelete(id as string)}
-                      disabled={deletingId === id}
-                    >
-                      {deletingId === id ? '...' : '🗑'}
-                    </Button>
-                  </div>
-                ),
+                render: (id, row) =>
+                  hasRole('admin') ? (
+                    <div style={{ display: 'flex', gap: '8px' }}>
+                      <Link to={`/articles/${row.id}/edit`}>
+                        <Button variant="secondary" size="sm">✏️</Button>
+                      </Link>
+                      <Button
+                        variant="danger"
+                        size="sm"
+                        onClick={() => handleDelete(id as string)}
+                        disabled={deletingId === id}
+                      >
+                        {deletingId === id ? '...' : '🗑'}
+                      </Button>
+                    </div>
+                  ) : null,
               },
             ]}
             data={data.items}
           />
 
-          {/* Пагинация */}
           <div
             style={{
               display: 'flex',
