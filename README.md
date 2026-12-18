@@ -8,21 +8,27 @@
 - ИИ-классификация статей по темам (точность ≥85%)
 - Формирование персональной ленты на основе интересов пользователя
 - Модерация контента, аналитика, экспорт отчётов
+- JWT-аутентификация с RBAC (reader / analyst / admin)
 
 ## Стек технологий
 
 ### Backend
-Python 3.11 · FastAPI 0.104.1 · SQLAlchemy 2.0.23 · PostgreSQL 16 · Pydantic 2.5.2 · fpdf2 · xlsxwriter · pytest
+Python 3.11 · FastAPI 0.104.1 · SQLAlchemy 2.0.23 · PostgreSQL 16 · Pydantic 2.5.2 · python-jose 3.3.0 · passlib 1.7.4 · bcrypt 4.0.1 · fpdf2 · xlsxwriter · pytest
 
 ### Frontend
-React 18+ · TypeScript · Vite · React Router · Axios · Recharts · CSS Modules
+React 19.3.1 · TypeScript 6.0.3 · Vite 8.3.8 · React Router 7.18.5 · Axios 1.21.1 · Recharts 3.11.3 · Context API · CSS Modules
+
+### Аудит и качество
+DBeaver (EXPLAIN ANALYZE) · pip-audit 2.10.1 · npm audit · PowerShell (Invoke-RestMethod)
 
 ## Структура проекта
+
 
 ```
 newsflow_ai/
 ├── newsflow_backend/       # FastAPI-сервер
 │   ├── app/
+│   │   ├── core/ # Конфиг, security (JWT), dependencies (RBAC)  
 │   │   ├── models/         # ORM-модели (7 сущностей)
 │   │   ├── routers/        # CRUD + аналитика
 │   │   ├── schemas/        # Pydantic-схемы
@@ -83,6 +89,83 @@ npm run dev
 | ПР-10 | Транзакции + блокировки | Пессимистичные/оптимистичные, pytest (8 тестов) |
 | ПР-11 | Модуль отчётов (Backend) | 12 эндпоинтов, CSV/Excel/PDF, EXPLAIN ANALYZE |
 | ПР-12 | Frontend для отчётов | Дашборд с Recharts, фильтры по датам, Blob-экспорт |
+| ПР-13 | JWT-аутентификация + RBAC: bcrypt, OAuth2, иерархия ролей, AuthContext, ProtectedRoute
+| ПР-14 | Аудит безопасности + оптимизация: IDOR, SQLi, XSS, CSRF; индексы; joinedload; pip-audit; npm audit
+
+Аудит безопасности (ПР-14)
+
+Результаты ручного тестирования
+
+IDOR: утечка email исправлена. Защита: разделение схем UserResponse / UserResponseAdmin
+
+SQL-инъекции: 3 payload → 0 записей, pg_sleep = 0,013 сек. Защита: параметризованные запросы SQLAlchemy
+
+Stored XSS: <script> отображается как текст. Защита: автоэкранирование JSX (0 совпадений dangerouslySetInnerHTML)
+
+CSRF: не требуется. Защита: JWT в Authorization header, CORS не *
+
+Оптимизация производительности
+
+EXPLAIN ANALYZE: Seq Scan → Nested Loop (JOIN), Execution Time 0,042 → 0,024 мс
+
+Индексы: 7 индексов на FK, поля WHERE/ORDER BY, связующую таблицу M:N
+
+N+1: joinedload(NewsArticle.source) — LEFT OUTER JOIN вместо N запросов
+
+Пагинация: per_page ≤ 100 (превышение → 422)
+
+Аудит зависимостей
+
+pip-audit: 54 уязвимости (9 пакетов) → 3 уязвимости (2 пакета). Метод: pip install --upgrade
+
+npm audit: 10 уязвимостей (1 critical, 9 moderate) → 0 vulnerabilities. Метод: npm audit fix
+
+Оставшиеся 3 Python-уязвимости (ecdsa, python-jose) не имеют известных исправлений — приняты как риск для учебного проекта.
+
+⚠️ Примечание об откате версий
+
+В ходе ПР-14 предпринята попытка обновления FastAPI 0.104.1 → 0.168.1.
+
+Обнаружен breaking change: ошибка AttributeError: 'FieldInfo' object has no attribute 'in_' при использовании OAuth2PasswordRequestForm в связке с Pydantic v2.
+
+Решение: версии откатаны до стабильных (FastAPI 0.104.1, Pydantic 2.5.2, python-jose 3.3.0, fpdf2 2.7.9). Проведён полный регрессионный тест — все 9 функциональных проверок проходят (логин, RBAC, IDOR-защита, SQLi, пагинация, 401/403).
+
+Урок аудита: слепое обновление зависимостей без проверки breaking changes недопустимо. Правильный процесс:
+
+pip-audit / npm audit — найти уязвимости
+
+Проверить changelog целевых версий
+
+Обновить в изолированном venv
+
+Прогнать полный регрессионный тест
+
+Только затем мержить в основную ветку
+
+Роли пользователей (RBAC)
+
+Reader — просмотр ленты, лайки/дизлайки, настройка интересов
+
+Analyst — + экспорт отчётов, просмотр аналитики
+
+Admin — + управление источниками, модерация, CRUD пользователей
+
+Иерархия: reader (0) < analyst (1) < admin (2) — реализована через фабрику зависимостей require_role().
+
+Защита от атак
+
+IDOR: user_id берётся из JWT-токена, не из тела запроса
+
+SQL-инъекции: SQLAlchemy ORM + параметризованные запросы
+
+XSS: React JSX автоэкранирование + валидация Pydantic
+
+CSRF: JWT в заголовке (не cookies) + конкретный CORS
+
+Брутфорс: одинаковое сообщение «Неверный username или пароль»
+
+Утечка хэшей: password_hash исключён из всех схем ответов
+
 
 ## Роли пользователей (RBAC)
 
@@ -90,6 +173,3 @@ npm run dev
 - **Admin** — управление источниками, модерация, аналитика
 - **Analyst** — экспорт отчётов, настройка рекомендательной модели
 
-## Следующий этап
-
-ПР-13: JWT-аутентификация + OAuth2 + защищённые маршруты.
