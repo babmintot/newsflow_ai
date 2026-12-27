@@ -26,9 +26,13 @@ DBeaver (EXPLAIN ANALYZE) · pip-audit 2.10.1 · npm audit · PowerShell (Invoke
 
 ```
 newsflow_ai/
+├── docker-compose.yml      # Оркестрация: db + app + frontend
+├── .env.example            # Шаблон переменных окружения
 ├── newsflow_backend/       # FastAPI-сервер
+│   ├── Dockerfile          # python:3.11-slim (ПР-15)
+│   ├── .dockerignore
 │   ├── app/
-│   │   ├── core/ # Конфиг, security (JWT), dependencies (RBAC)  
+│   │   ├── core/           # Конфиг, security (JWT), dependencies (RBAC)
 │   │   ├── models/         # ORM-модели (7 сущностей)
 │   │   ├── routers/        # CRUD + аналитика
 │   │   ├── schemas/        # Pydantic-схемы
@@ -39,9 +43,13 @@ newsflow_ai/
 │   └── requirements.txt
 │
 ├── newsflow_frontend/      # React SPA
+│   ├── Dockerfile          # multi-stage: node:20-alpine → nginx:alpine (ПР-15)
+│   ├── nginx.conf          # Прокси /api → app:8000, SPA try_files
+│   ├── .dockerignore
 │   ├── src/
 │   │   ├── api/            # Axios-клиенты
 │   │   ├── components/     # UI + common + reports
+│   │   ├── contexts/       # AuthContext (JWT), NotificationContext
 │   │   ├── pages/          # Dashboard, Reports, Users, Sources, Articles
 │   │   ├── hooks/          # useDebounce
 │   │   ├── types/          # TS-интерфейсы
@@ -89,8 +97,9 @@ npm run dev
 | ПР-10 | Транзакции + блокировки | Пессимистичные/оптимистичные, pytest (8 тестов) |
 | ПР-11 | Модуль отчётов (Backend) | 12 эндпоинтов, CSV/Excel/PDF, EXPLAIN ANALYZE |
 | ПР-12 | Frontend для отчётов | Дашборд с Recharts, фильтры по датам, Blob-экспорт |
-| ПР-13 | JWT-аутентификация + RBAC: bcrypt, OAuth2, иерархия ролей, AuthContext, ProtectedRoute
-| ПР-14 | Аудит безопасности + оптимизация: IDOR, SQLi, XSS, CSRF; индексы; joinedload; pip-audit; npm audit
+| ПР-13 | JWT-аутентификация + RBAC: bcrypt, OAuth2, иерархия ролей, AuthContext, ProtectedRoute |
+| ПР-14 | Аудит безопасности + оптимизация: IDOR, SQLi, XSS, CSRF; индексы; joinedload; pip-audit; npm audit |
+| ПР-15 | Контейнеризация Docker | 3 сервиса в compose, nginx-прокси, volume, multi-stage build, персистентность проверена |
 
 Аудит безопасности (ПР-14)
 
@@ -173,3 +182,69 @@ CSRF: JWT в заголовке (не cookies) + конкретный CORS
 - **Admin** — управление источниками, модерация, аналитика
 - **Analyst** — экспорт отчётов, настройка рекомендательной модели
 
+## Запуск в Docker (ПР-15)
+
+### Требования
+Docker Desktop 4.x+ (WSL2), минимум 4 GB RAM.
+
+### Быстрый старт
+```bash
+cp .env.example .env        # заполнить DB_PASSWORD, SECRET_KEY
+docker compose up --build -d
+docker compose ps
+
+После запуска
+
+| После запуска | Сервис |  
+| Frontend      |http://localhost/|
+| API  | http://localhost/api/  |
+| Swagger  | http://localhost/docs |  
+|Вход |http://localhost/login|
+
+Архитектура
+
+Browser → nginx:80 (frontend)
+              ├── /          → React SPA (dist/)
+              ├── /api/*     → app:8000 (FastAPI, префикс срезается)
+              ├── /docs      → Swagger
+              └── /openapi.json
+                     app:8000 → db:5432 (PostgreSQL, volume postgres_data)
+
+Образы
+
+| Образ  | Виртуальный размер  | Реальный |   
+| newsflow_ai-app (python:3.11-slim)  | 741 MB  | 180 MB |  
+| newsflow_ai-frontend (node:20-alpine → nginx:alpine)  | 103 MB  | 29.1 MB |  
+
+
+Первый пользователь
+
+curl -X POST http://localhost/api/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{"username":"admin","email":"admin@local.ru","password":"Admin12345","role":"admin"}'
+
+
+Полезные команды
+
+docker compose logs -f app                    # логи backend
+docker compose down                           # остановить (данные в volume сохраняются)
+docker compose down -v                        # остановить + УДАЛИТЬ БД
+docker compose build --no-cache frontend      # пересобрать после правок
+docker exec newsflow_db psql -U postgres -d newsflow_ai -c "SELECT username, role FROM users;"
+
+
+
+Проверено в Docker
+API через nginx: http://localhost/api/ → 200 JSON
+Swagger + OAuth2 Authorize через /docs
+JWT/RBAC: 401 без токена, 403 для reader на /reports, 200 для admin
+Персистентность: после down → up -d пользователи и сессия сохранены
+Логин и /users через UI (браузер → nginx → backend → БД)
+
+---
+После правок:
+```powershell
+cd C:\Users\Zerocool\newsflow_ai
+git add README.md
+git commit -m "PR-15: README - Docker section, architecture, compose commands"
+git push origin main
