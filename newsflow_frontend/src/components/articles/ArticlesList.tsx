@@ -17,7 +17,8 @@ import { useAuth } from '@/contexts/AuthContext';
 import type { NewsArticle } from '@/types/news_article';
 import type { NewsSource } from '@/types/news_source';
 import type { PaginatedResponse } from '@/types/common';
-import type { ArticleFilters, SortState } from '@/types/filters';
+import type { ArticleFilters } from '@/types/filters';
+import type { SortState } from '@/types';
 
 export function ArticlesList() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -119,7 +120,7 @@ export function ArticlesList() {
 
   // 8. Обработчик сортировки (со сбросом страницы)
   const handleSort = (field: string) => {
-    setSort((prev) => ({
+    setSort((prev: SortState) => ({
       field,
       order: prev.field === field && prev.order === 'asc' ? 'desc' : 'asc',
     }));

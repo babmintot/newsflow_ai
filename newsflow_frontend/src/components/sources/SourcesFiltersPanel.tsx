@@ -1,4 +1,3 @@
-import React from 'react';
 import type { SourceFilters } from '@/types/filters';
 import { Button } from '@/components/ui/Button';
 

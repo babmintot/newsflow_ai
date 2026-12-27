@@ -18,3 +18,8 @@ export interface ApiError {
   entity?: string;
   id?: string;
 }
+// === ПР-5: Состояние сортировки ===
+export type SortState = {
+  field: string;
+  order: 'asc' | 'desc';
+};

@@ -25,11 +25,6 @@ export type SourceFilters = {
 // Состояние сортировки
 export type SortOrder = 'asc' | 'desc';
 
-export interface SortState {
-  field: string;
-  order: SortOrder;
-}
-
 // Константы
 export const ARTICLE_CATEGORIES = [
   'programming',

@@ -1,4 +1,4 @@
-import type { SortState } from '@/types/filters';
+import type { SortState } from '@/types';
 
 interface SortableHeaderProps {
   field: string;

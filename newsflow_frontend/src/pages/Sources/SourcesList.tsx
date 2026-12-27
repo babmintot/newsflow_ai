@@ -15,7 +15,8 @@ import { handleApiError } from '@/utils/apiErrorHandler';
 import { useAuth } from '@/contexts/AuthContext'; // ← ПР-13: импорт useAuth
 import type { NewsSource } from '@/types/news_source';
 import type { PaginatedResponse } from '@/types/common';
-import type { SourceFilters, SortState } from '@/types/filters';
+import type { SourceFilters } from '@/types/filters';
+import type { SortState } from '@/types';
 
 export function SourcesList() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -87,7 +88,7 @@ export function SourcesList() {
   }, [loadData]);
 
   const handleSort = (field: string) => {
-    setSort((prev) => ({
+    setSort((prev: SortState) => ({
       field,
       order: prev.field === field && prev.order === 'asc' ? 'desc' : 'asc',
     }));

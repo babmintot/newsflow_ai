@@ -15,7 +15,8 @@ import { handleApiError } from '@/utils/apiErrorHandler';
 import { useAuth } from '@/contexts/AuthContext';  // ← ДОЛЖЕН БЫТЬ
 import type { User } from '@/types/user';
 import type { PaginatedResponse } from '@/types/common';
-import type { UserFilters, SortState } from '@/types/filters';
+import type { UserFilters } from '@/types/filters';
+import type { SortState } from '@/types';
 
 export function UsersList() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -122,7 +123,7 @@ export function UsersList() {
 
   // Обработчики
   const handleSort = (field: string) => {
-    setSort((prev) => ({
+    setSort((prev: SortState) => ({
       field,
       order: prev.field === field && prev.order === 'asc' ? 'desc' : 'asc',
     }));

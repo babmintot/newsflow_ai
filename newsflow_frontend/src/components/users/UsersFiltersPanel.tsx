@@ -1,4 +1,3 @@
-import React from 'react';
 import type { UserFilters } from '@/types/filters';
 import { USER_ROLES } from '@/types/filters';
 import { Button } from '@/components/ui/Button';

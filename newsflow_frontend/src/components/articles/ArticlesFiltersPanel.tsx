@@ -1,4 +1,3 @@
-import React from 'react';
 import type { ArticleFilters } from '@/types/filters';
 import { ARTICLE_CATEGORIES } from '@/types/filters';
 import { Button } from '@/components/ui/Button';
